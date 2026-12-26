@@ -1,0 +1,53 @@
+{
+  "name": "game-shelf",
+  "version": "0.1.0",
+  "private": true,
+  "description": "パーソナライズされた Playnite 風デスクトップアプリ（Windows専用）",
+  "type": "module",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "dist": "electron-builder --win portable --x64"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "app.gameshelf.desktop",
+    "productName": "Game Shelf",
+    "asar": true,
+    "asarUnpack": [
+      "electron/icon.png"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**",
+      "renderer/**",
+      "src/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "GameShelf.exe"
+    },
+    "portable": {
+      "artifactName": "GameShelf.exe"
+    }
+  }
+}

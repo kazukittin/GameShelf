@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Shelf — プロトタイプ</title>
+<style>
+  :root{
+    --bg:#0e1016; --panel:#161a24; --panel2:#1c212e; --line:#262c3d;
+    --text:#e8ebf4; --muted:#9aa3b8; --accent:#7c9cff; --accent2:#b48cff;
+    --green:#4ade80; --amber:#fbbf24; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif}
+  .app{display:grid;grid-template-columns:220px 1fr;min-height:100vh;transition:grid-template-columns .22s ease}
+  .app.collapsed{grid-template-columns:68px 1fr}
+  /* sidebar */
+  aside{background:var(--panel);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;overflow:hidden}
+  .logo{font-size:19px;font-weight:700;letter-spacing:.02em;padding:2px 10px 16px;white-space:nowrap}
+  .logo span{color:var(--accent)}
+  .logo .logo-short{display:none}
+  .collapse-btn{align-self:flex-end;background:var(--panel2);border:1px solid var(--line);color:var(--muted);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:14px;margin:-8px 2px 8px}
+  .collapse-btn:hover{color:var(--text);border-color:var(--accent)}
+  .nav{padding:10px 12px;border-radius:10px;color:var(--muted);cursor:pointer;font-size:14px;display:flex;align-items:center;gap:11px;white-space:nowrap}
+  .nav .icon{font-size:17px;width:20px;text-align:center;flex:none;line-height:1}
+  .nav .label{flex:1}
+  /* 折りたたみ時: アイコンだけ表示 */
+  .app.collapsed aside{padding:20px 10px;align-items:center}
+  .app.collapsed .logo{padding:2px 0 14px;text-align:center}
+  .app.collapsed .logo .logo-full{display:none}
+  .app.collapsed .logo .logo-short{display:inline}
+  .app.collapsed .collapse-btn{align-self:center;margin:-6px 0 10px}
+  .app.collapsed .nav{justify-content:center;padding:11px 0;width:46px;position:relative}
+  .app.collapsed .nav .label{display:none}
+  .app.collapsed .nav .count{position:absolute;top:3px;right:3px;padding:0 5px;font-size:9.5px}
+  .app.collapsed .side-label{display:none}
+  .app.collapsed .add-btn{text-align:center;padding:12px 0;width:46px}
+  .app.collapsed .add-btn .add-label{display:none}
+  .nav:hover{background:var(--panel2);color:var(--text)}
+  .nav.active{background:linear-gradient(90deg,rgba(124,156,255,.18),rgba(180,140,255,.10));color:var(--text)}
+  .nav .count{font-size:11px;background:var(--panel2);border:1px solid var(--line);padding:1px 7px;border-radius:99px;color:var(--muted)}
+  .side-label{font-size:11px;color:var(--muted);letter-spacing:.12em;padding:16px 12px 4px}
+  .add-btn{margin-top:auto;background:var(--panel2);border:1px dashed var(--line);color:var(--muted);border-radius:12px;padding:12px;font-size:13px;cursor:pointer;text-align:left;line-height:1.6}
+  .add-btn:hover{color:var(--text);border-color:var(--accent)}
+  /* main */
+  main{padding:22px 28px 60px;min-width:0}
+  header{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+  header h1{font-size:20px;margin:0;font-weight:650}
+  .search{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:8px 16px;min-width:300px}
+  .search input{background:none;border:none;outline:none;color:var(--text);font-size:14px;width:100%}
+  .sync{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--green)}
+  h2{font-size:15px;margin:26px 0 12px;font-weight:650;display:flex;align-items:baseline;gap:10px}
+  h2 small{color:var(--muted);font-weight:400;font-size:12px}
+  /* continue row */
+  .continue{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+  .cont-card{display:flex;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px;cursor:pointer;transition:.15s}
+  .cont-card:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .cont-card .cover{width:74px;height:104px;flex:none}
+  .cont-body{min-width:0;display:flex;flex-direction:column}
+  .cont-title{font-weight:650;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cont-meta{color:var(--muted);font-size:12px;margin-top:4px;line-height:1.7}
+  .play-btn{margin-top:auto;align-self:flex-start;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#0b0e16;border:none;font-weight:700;font-size:13px;padding:8px 18px;border-radius:99px;cursor:pointer}
+  .play-btn:hover{filter:brightness(1.1)}
+  /* covers */
+  .cover{border-radius:10px;position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:10px}
+  .cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(0,0,0,.55))}
+  .cover .ct{position:relative;z-index:1;font-weight:700;font-size:14px;line-height:1.35;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+  .badge{position:absolute;top:8px;left:8px;z-index:2;font-size:10px;font-weight:700;padding:3px 8px;border-radius:99px;background:rgba(10,12,18,.72);color:#dbe4ff;backdrop-filter:blur(4px)}
+  .badge.local{color:#ffe1a8}
+  .badge.check{left:auto;right:8px;background:rgba(251,191,36,.92);color:#231a02}
+  /* filters: スクロールしても最上部に固定表示 */
+  .filter-wrap{position:sticky;top:12px;z-index:5}
+  .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+  .f-label{font-size:11px;color:var(--muted);letter-spacing:.08em;margin-right:2px}
+  .chip{border:1px solid var(--line);background:var(--panel2);color:var(--muted);font-size:13px;padding:6px 14px;border-radius:99px;cursor:pointer;transition:.12s}
+  .chip:hover{color:var(--text)}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#0b0e16;font-weight:700}
+  .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+  .sort{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+  select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;outline:none}
+  .genre-panel{display:none;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-top:none;border-radius:0 0 var(--radius) var(--radius);padding:12px 14px;margin-top:-6px}
+  .genre-panel.open{display:flex}
+  .genre-clear{margin-left:auto;background:none;border:none;color:var(--muted);font-size:12.5px;cursor:pointer}
+  .genre-clear:hover{color:var(--text)}
+  .chip .x{opacity:.65;margin-left:4px}
+  .result-count{color:var(--muted);font-size:12px;margin:12px 2px 0}
+  /* grid */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:16px;margin-top:14px}
+  .card{cursor:pointer}
+  .card .cover{aspect-ratio:2/3;transition:.15s}
+  .card:hover .cover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(0,0,0,.45)}
+  .card .cover.not-installed{filter:saturate(.35) brightness(.75)}
+  .card-title{font-size:13.5px;font-weight:600;margin-top:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card-meta{font-size:11.5px;color:var(--muted);margin-top:3px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .st{padding:1px 7px;border-radius:99px;border:1px solid var(--line);font-size:10.5px}
+  .st.playing{color:var(--green);border-color:rgba(74,222,128,.4)}
+  .st.cleared{color:var(--accent2);border-color:rgba(180,140,255,.4)}
+  .st.unplayed{color:var(--amber);border-color:rgba(251,191,36,.35)}
+  .empty{color:var(--muted);text-align:center;padding:60px 0;font-size:14px}
+  /* detail drawer */
+  .overlay{position:fixed;inset:0;background:rgba(5,7,12,.6);opacity:0;pointer-events:none;transition:.2s;z-index:10}
+  .overlay.open{opacity:1;pointer-events:auto}
+  .drawer{position:fixed;top:0;right:0;height:100vh;width:min(430px,92vw);background:var(--panel);border-left:1px solid var(--line);z-index:11;transform:translateX(105%);transition:.25s;overflow-y:auto}
+  .drawer.open{transform:none}
+  .drawer .hero{height:230px;border-radius:0}
+  .drawer-body{padding:20px 22px 30px}
+  .drawer h3{margin:0 0 6px;font-size:21px}
+  .genres{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .genre{font-size:11.5px;background:var(--panel2);border:1px solid var(--line);padding:3px 10px;border-radius:99px;color:#c6cee2}
+  .desc{color:#c9d1e3;font-size:13.5px;line-height:1.85}
+  .facts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0}
+  .fact{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .fact .k{font-size:11px;color:var(--muted)}
+  .fact .v{font-size:14px;font-weight:650;margin-top:2px}
+  .status-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 18px}
+  .big-play{width:100%;padding:14px;font-size:15px;border-radius:12px}
+  .big-play.install{background:var(--panel2);color:var(--text);border:1px solid var(--accent)}
+  .close-x{position:absolute;top:14px;right:14px;z-index:3;width:34px;height:34px;border-radius:50%;border:none;background:rgba(10,12,18,.7);color:#fff;font-size:16px;cursor:pointer}
+  .toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,20px);background:#232a3c;border:1px solid var(--line);color:var(--text);padding:12px 22px;border-radius:99px;font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media(max-width:820px){.app{grid-template-columns:1fr}aside{display:none}.search{min-width:0;flex:1}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="logo"><span class="logo-full">Game<span>Shelf</span></span><span class="logo-short">G<span>S</span></span></div>
+    <button class="collapse-btn" id="collapseBtn" title="サイドバーを折りたたむ">«</button>
+    <div class="nav active" data-view="home" title="ホーム"><span class="icon">⌂</span><span class="label">ホーム</span></div>
+    <div class="nav" data-view="library" title="ライブラリ"><span class="icon">▦</span><span class="label">ライブラリ</span><span class="count" id="libCount"></span></div>
+    <div class="side-label">棚</div>
+    <div class="nav" data-shelf="playing" title="プレイ中"><span class="icon">▶</span><span class="label">プレイ中</span><span class="count" data-count="playing"></span></div>
+    <div class="nav" data-shelf="unplayed" title="積みゲー"><span class="icon">☰</span><span class="label">積みゲー</span><span class="count" data-count="unplayed"></span></div>
+    <div class="nav" data-shelf="cleared" title="クリア済み"><span class="icon">✓</span><span class="label">クリア済み</span><span class="count" data-count="cleared"></span></div>
+    <div class="nav" data-shelf="check" title="要確認"><span class="icon">⚠</span><span class="label">要確認</span><span class="count" data-count="check"></span></div>
+    <button class="add-btn" id="addLocal" title="ローカルゲームを追加">＋<span class="add-label"> ローカルゲームを追加<br><small>フォルダを指定 / ファイルをドロップ</small></span></button>
+  </aside>
+
+  <main>
+    <header>
+      <h1 id="pageTitle">ホーム</h1>
+      <div class="sync"><span class="dot"></span>Steam 同期済み · たった今</div>
+      <div class="search">⌕ <input id="q" type="text" placeholder="タイトル・ジャンルで検索"></div>
+    </header>
+
+    <div class="filter-wrap">
+    <div class="filters" id="filters">
+      <span class="f-label">入手元</span>
+      <button class="chip" data-f="source" data-v="steam">Steam</button>
+      <button class="chip" data-f="source" data-v="local">ローカル</button>
+      <div class="sep"></div>
+      <button class="chip" data-f="installed" data-v="1">インストール済みのみ</button>
+      <div class="sep"></div>
+      <span class="f-label">状態</span>
+      <button class="chip" data-f="status" data-v="playing">プレイ中</button>
+      <button class="chip" data-f="status" data-v="unplayed">未プレイ</button>
+      <button class="chip" data-f="status" data-v="cleared">クリア</button>
+      <button class="chip" data-f="status" data-v="paused">中断</button>
+      <div class="sep"></div>
+      <button class="chip" id="genreToggle">ジャンル ▾</button>
+      <span id="genreSelected"></span>
+      <div class="sort">並び替え
+        <select id="sortSel">
+          <option value="last">最終起動順</option>
+          <option value="playtime">プレイ時間順</option>
+          <option value="name">名前順</option>
+          <option value="added">追加日順</option>
+          <option value="release">発売日順</option>
+        </select>
+      </div>
+    </div>
+    <div class="genre-panel" id="genrePanel">
+      <span class="f-label">ジャンル・タグ</span>
+      <span id="genreChips" style="display:contents"></span>
+      <button class="genre-clear" id="genreClear">選択をクリア</button>
+    </div>
+    </div>
+
+    <section id="continueSection">
+      <h2>続きから <small>最近遊んだ順</small></h2>
+      <div class="continue" id="continueRow"></div>
+    </section>
+
+    <h2>ライブラリ <small id="libSub"></small></h2>
+    <div class="result-count" id="resultCount"></div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" hidden>条件に合うゲームがないよ。チップを外してみて。</div>
+  </main>
+</div>
+
+<div class="overlay" id="overlay"></div>
+<div class="drawer" id="drawer"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const STATUS = {playing:"プレイ中", unplayed:"未プレイ", cleared:"クリア", paused:"中断"};
+// ダミーデータ（プロトタイプ用）
+const games = [
+ {id:1,title:"星屑の図書館",source:"steam",installed:true,status:"playing",genres:["アドベンチャー","物語"],last:"今日 9:12",lastN:100,playtime:18.5,added:12,release:2024,hue:262,desc:"閉館後の図書館で、本の中の世界を行き来しながら失われた結末を探す物語アドベンチャー。選択で本の内容が少しずつ変わっていく。"},
+ {id:2,title:"NEON DRIFT ZERO",source:"steam",installed:true,status:"playing",genres:["レース","アクション"],last:"昨日 22:40",lastN:96,playtime:42.0,added:30,release:2023,hue:190,desc:"夜の都市を駆け抜けるアーケードレース。ドリフトで貯めたブーストをどこで切るかが勝負の分かれ目。"},
+ {id:3,title:"あまやどりの約束",source:"local",installed:true,status:"playing",genres:["ビジュアルノベル"],last:"昨日 20:15",lastN:94,playtime:9.2,added:8,release:2022,hue:330,desc:"雨の日にだけ開く喫茶店を舞台にした、短編連作のビジュアルノベル。一話30分ほどで読める。"},
+ {id:4,title:"鉄と灰の王国",source:"steam",installed:true,status:"paused",genres:["RPG","ストラテジー"],last:"3日前",lastN:80,playtime:67.3,added:55,release:2021,hue:24,desc:"滅びかけた王国を立て直すターン制RPG。内政と遠征のバランスがシビアで、判断ミスがそのまま歴史になる。"},
+ {id:5,title:"ぷちっと農園日誌",source:"local",installed:true,status:"playing",genres:["シミュレーション","同人"],last:"4日前",lastN:76,playtime:5.6,added:5,release:2025,hue:120,desc:"小さな畑を育てる同人シミュレーション。季節ごとにできることが変わる、のんびり系。"},
+ {id:6,title:"深海信号",source:"steam",installed:false,status:"unplayed",genres:["ホラー","アドベンチャー"],last:"—",lastN:0,playtime:0,added:3,release:2025,hue:210,desc:"深海観測基地で受信した、正体不明の信号を追うホラーアドベンチャー。音がとにかく怖いらしい。"},
+ {id:7,title:"剣戟クロニクル VII",source:"steam",installed:false,status:"unplayed",genres:["RPG"],last:"—",lastN:0,playtime:0,added:20,release:2024,hue:45,desc:"シリーズ最新作。パーティの連携技が刷新され、ボス戦の駆け引きが大幅に進化した。"},
+ {id:8,title:"ゆるキャン△△ ドライブ",source:"local",installed:true,status:"cleared",genres:["アドベンチャー","同人"],last:"先週",lastN:60,playtime:3.1,added:40,release:2023,hue:160,desc:"車で湖畔を巡る短編アドベンチャー。景色と音楽に浸るための作品。"},
+ {id:9,title:"VOID BREAKER",source:"steam",installed:true,status:"cleared",genres:["アクション","ローグライク"],last:"先週",lastN:58,playtime:88.9,added:70,release:2022,hue:280,desc:"死ぬたびに世界が組み替わる高速ローグライクアクション。ビルドの幅が広く、周回が止まらない。"},
+ {id:10,title:"放課後ミステリー部",source:"local",installed:true,status:"unplayed",genres:["ビジュアルノベル","ミステリー"],last:"—",lastN:0,playtime:0,added:2,release:2024,hue:200,desc:"学園で起きる小さな事件を解決していくミステリーVN。推理パートは証拠の組み合わせ式。",check:true},
+ {id:11,title:"タワーディフェンス工房",source:"steam",installed:true,status:"paused",genres:["ストラテジー"],last:"2週間前",lastN:40,playtime:21.4,added:48,release:2020,hue:95,desc:"自分で設計したタワーで敵の波を止めるタワーディフェンス。設計の自由度が高く、沼が深い。"},
+ {id:12,title:"月明かりの郵便屋",source:"steam",installed:false,status:"unplayed",genres:["アドベンチャー","物語"],last:"—",lastN:0,playtime:0,added:6,release:2025,hue:240,desc:"夜の街で手紙を届ける配達アドベンチャー。届け先の人々の小さな物語が交差していく。"},
+ {id:13,title:"爆裂！からくり城",source:"local",installed:true,status:"cleared",genres:["アクション","同人"],last:"先月",lastN:25,playtime:7.8,added:65,release:2021,hue:8,desc:"からくり仕掛けの城を登る同人アクション。ギミックの発想がとにかく楽しい。"},
+ {id:14,title:"静寂のピアニスト",source:"steam",installed:true,status:"unplayed",genres:["物語","音楽"],last:"—",lastN:0,playtime:0,added:9,release:2023,hue:300,desc:"音を失ったピアニストの再生を描くインタラクティブな物語。演奏パートはリズム入力式。"},
+];
+
+const state = {source:new Set(), installed:false, status:new Set(), genre:new Set(), q:"", sort:"last"};
+const $ = s => document.querySelector(s);
+
+function coverHTML(g, cls=""){
+  const notInst = g.installed ? "" : " not-installed";
+  return `<div class="cover${notInst} ${cls}" style="background:linear-gradient(160deg,hsl(${g.hue},55%,42%),hsl(${(g.hue+50)%360},60%,20%))">
+    <span class="badge ${g.source}">${g.source==="steam"?"Steam":"ローカル"}</span>
+    ${g.check?'<span class="badge check">要確認</span>':""}
+    <span class="ct">${g.title}</span></div>`;
+}
+function toast(msg){
+  const t=$("#toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2200);
+}
+function play(g){
+  toast(g.installed ? `「${g.title}」を起動するよ（プロトタイプ）` : `「${g.title}」のインストールを開始するよ（プロトタイプ）`);
+}
+
+/* 続きから */
+function renderContinue(){
+  const list=[...games].filter(g=>g.installed&&g.lastN>0).sort((a,b)=>b.lastN-a.lastN).slice(0,3);
+  $("#continueRow").innerHTML=list.map(g=>`
+    <div class="cont-card" data-open="${g.id}">
+      ${coverHTML(g)}
+      <div class="cont-body">
+        <div class="cont-title">${g.title}</div>
+        <div class="cont-meta">最終起動 ${g.last}<br>プレイ時間 ${g.playtime}時間 · ${STATUS[g.status]}</div>
+        <button class="play-btn" data-play="${g.id}">▶ 続きから</button>
+      </div>
+    </div>`).join("");
+}
+
+/* ジャンルチップ生成 */
+function renderGenreChips(){
+  const genres=[...new Set(games.flatMap(g=>g.genres))];
+  $("#genreChips").innerHTML=genres.map(x=>`<button class="chip" data-f="genre" data-v="${x}">${x}</button>`).join(" ");
+  updateGenreUI();
+}
+function updateGenreUI(){
+  const n=state.genre.size;
+  const panelOpen=$("#genrePanel").classList.contains("open");
+  $("#genreToggle").textContent=`ジャンル ${panelOpen?"▴":"▾"}${n?`（${n}）`:""}`;
+  $("#genreToggle").classList.toggle("on",n>0);
+  // 選択中のジャンルだけは折りたたみ時も見えるようにし、×で外せる
+  $("#genreSelected").innerHTML=[...state.genre].map(x=>
+    `<button class="chip on" data-f="genre" data-v="${x}">${x}<span class="x">✕</span></button>`).join(" ");
+  document.querySelectorAll('#genrePanel .chip[data-f="genre"]').forEach(c=>
+    c.classList.toggle("on",state.genre.has(c.dataset.v)));
+}
+$("#genreToggle").onclick=()=>{
+  $("#genrePanel").classList.toggle("open");
+  updateGenreUI();
+};
+$("#genreClear").onclick=()=>{
+  state.genre.clear(); updateGenreUI(); renderGrid();
+};
+
+/* 絞り込み＋並び替え */
+function filtered(){
+  let list=games.filter(g=>{
+    if(state.source.size && !state.source.has(g.source)) return false;
+    if(state.installed && !g.installed) return false;
+    if(state.status.size && !state.status.has(g.status)) return false;
+    if(state.genre.size && ![...state.genre].every(x=>g.genres.includes(x))) return false;
+    if(state.q){
+      const q=state.q.toLowerCase();
+      if(!(g.title.toLowerCase().includes(q)||g.genres.join(" ").toLowerCase().includes(q))) return false;
+    }
+    return true;
+  });
+  const sorters={
+    last:(a,b)=>b.lastN-a.lastN,
+    playtime:(a,b)=>b.playtime-a.playtime,
+    name:(a,b)=>a.title.localeCompare(b.title,"ja"),
+    added:(a,b)=>a.added-b.added,
+    release:(a,b)=>b.release-a.release,
+  };
+  return list.sort(sorters[state.sort]);
+}
+function renderGrid(){
+  const list=filtered();
+  $("#grid").innerHTML=list.map(g=>`
+    <div class="card" data-open="${g.id}">
+      ${coverHTML(g)}
+      <div class="card-title">${g.title}</div>
+      <div class="card-meta"><span class="st ${g.status}">${STATUS[g.status]}</span>
+      <span>${g.installed?(g.playtime?g.playtime+"時間":"未起動"):"未インストール"}</span></div>
+    </div>`).join("");
+  $("#empty").hidden=list.length>0;
+  $("#resultCount").textContent=`${list.length} 件表示中（全 ${games.length} 件）`;
+  $("#libSub").textContent=`Steam ${games.filter(g=>g.source==="steam").length} · ローカル ${games.filter(g=>g.source==="local").length}`;
+}
+
+/* 詳細ドロワー */
+function openDetail(id){
+  const g=games.find(x=>x.id===id); if(!g) return;
+  $("#drawer").innerHTML=`
+    <button class="close-x" id="closeDrawer">✕</button>
+    <div class="cover hero" style="background:linear-gradient(160deg,hsl(${g.hue},55%,42%),hsl(${(g.hue+50)%360},60%,20%))">
+      <span class="badge ${g.source}">${g.source==="steam"?"Steam":"ローカル"}</span>
+      ${g.check?'<span class="badge check">情報 要確認</span>':""}
+    </div>
+    <div class="drawer-body">
+      <h3>${g.title}</h3>
+      <div class="genres">${g.genres.map(x=>`<span class="genre">${x}</span>`).join("")}</div>
+      <p class="desc">${g.desc}</p>
+      ${g.check?'<p class="desc" style="color:var(--amber)">自動取得した情報の確信度が低め。候補から選び直せるようにする想定。</p>':""}
+      <div class="facts">
+        <div class="fact"><div class="k">状態</div><div class="v">${g.installed?"インストール済み":"未インストール"}</div></div>
+        <div class="fact"><div class="k">プレイ時間</div><div class="v">${g.playtime}時間</div></div>
+        <div class="fact"><div class="k">最終起動</div><div class="v">${g.last}</div></div>
+        <div class="fact"><div class="k">発売</div><div class="v">${g.release}年</div></div>
+      </div>
+      <div class="f-label">プレイ状態（ワンタップで変更）</div>
+      <div class="status-row">${Object.entries(STATUS).map(([k,v])=>
+        `<button class="chip ${g.status===k?"on":""}" data-setstatus="${k}" data-id="${g.id}">${v}</button>`).join("")}</div>
+      <button class="play-btn big-play ${g.installed?"":"install"}" data-play="${g.id}">
+        ${g.installed?"▶ プレイ":"⬇ インストール"}</button>
+    </div>`;
+  $("#drawer").classList.add("open"); $("#overlay").classList.add("open");
+  $("#closeDrawer").onclick=closeDetail;
+}
+function closeDetail(){ $("#drawer").classList.remove("open"); $("#overlay").classList.remove("open"); }
+$("#overlay").onclick=closeDetail;
+
+/* イベント */
+document.addEventListener("click",e=>{
+  const playBtn=e.target.closest("[data-play]");
+  if(playBtn){ e.stopPropagation(); play(games.find(g=>g.id==playBtn.dataset.play)); return; }
+  const setSt=e.target.closest("[data-setstatus]");
+  if(setSt){
+    const g=games.find(x=>x.id==setSt.dataset.id); g.status=setSt.dataset.setstatus;
+    toast(`「${g.title}」を${STATUS[g.status]}にしたよ`);
+    openDetail(g.id); renderGrid(); renderContinue(); renderCounts(); return;
+  }
+  const chip=e.target.closest(".chip[data-f]");
+  if(chip){
+    const f=chip.dataset.f, v=chip.dataset.v;
+    if(f==="installed"){ state.installed=!state.installed; chip.classList.toggle("on",state.installed); }
+    else{
+      const set=state[f];
+      set.has(v)?set.delete(v):set.add(v);
+      chip.classList.toggle("on",set.has(v));
+    }
+    if(f==="genre") updateGenreUI();
+    renderGrid(); return;
+  }
+  const opener=e.target.closest("[data-open]");
+  if(opener) openDetail(+opener.dataset.open);
+});
+$("#q").addEventListener("input",e=>{ state.q=e.target.value.trim(); renderGrid(); });
+$("#sortSel").addEventListener("change",e=>{ state.sort=e.target.value; renderGrid(); });
+$("#addLocal").onclick=()=>toast("フォルダ指定／ドロップで追加する想定（プロトタイプ）");
+
+/* サイドバー */
+function renderCounts(){
+  $("#libCount").textContent=games.length;
+  document.querySelectorAll("[data-count]").forEach(el=>{
+    const k=el.dataset.count;
+    el.textContent = k==="check" ? games.filter(g=>g.check).length
+                                  : games.filter(g=>g.status===k).length;
+  });
+}
+document.querySelectorAll(".nav").forEach(nav=>{
+  nav.onclick=()=>{
+    document.querySelectorAll(".nav").forEach(n=>n.classList.remove("active"));
+    nav.classList.add("active");
+    // 状態フィルターをリセットして棚を反映
+    state.status.clear();
+    document.querySelectorAll('.chip[data-f="status"]').forEach(c=>c.classList.remove("on"));
+    if(nav.dataset.shelf && nav.dataset.shelf!=="check"){
+      state.status.add(nav.dataset.shelf);
+      document.querySelector(`.chip[data-f="status"][data-v="${nav.dataset.shelf}"]`)?.classList.add("on");
+    }
+    const isHome=nav.dataset.view==="home";
+    $("#continueSection").style.display=isHome?"":"none";
+    $("#pageTitle").textContent=nav.querySelector(".label").textContent;
+    renderGrid();
+    window.scrollTo({top:0,behavior:"smooth"});
+  };
+});
+
+/* サイドバー折りたたみ */
+$("#collapseBtn").onclick=()=>{
+  const app=document.querySelector(".app");
+  const collapsed=app.classList.toggle("collapsed");
+  $("#collapseBtn").textContent=collapsed?"»":"«";
+  $("#collapseBtn").title=collapsed?"サイドバーを開く":"サイドバーを折りたたむ";
+  try{ localStorage.setItem("gs-collapsed",collapsed?"1":"0"); }catch(e){}
+};
+try{
+  if(localStorage.getItem("gs-collapsed")==="1") $("#collapseBtn").click();
+}catch(e){}
+
+renderGenreChips(); renderContinue(); renderGrid(); renderCounts();
+</script>
+</body>
+</html>
