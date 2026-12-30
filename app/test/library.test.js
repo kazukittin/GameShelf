@@ -304,3 +304,39 @@ test("guideUrlForGame: wikiUrl優先、カタログ品で無ければ非表示�
   assert.equal(Lib.guideUrlForGame({ name: "  ", source: "steam" }), null);
   assert.equal(Lib.guideUrlForGame(null), null);
 });
+
+test("guideUrlForGame: P5XはGameWithへ（appid優先・タイトル完全一致、他は従来通り）", () => {
+  const gamewith = "https://gamewith.jp/p5x/";
+  // appid 一致（タイトルが何でも最優先で効く）
+  assert.equal(
+    Lib.guideUrlForGame({ name: "Persona5: The Phantom X", source: "steam", appid: 3061570 }),
+    gamewith,
+  );
+  assert.equal(
+    Lib.guideUrlForGame({ name: "Some Other Name", source: "steam", appid: "3061570" }),
+    gamewith,
+  );
+  // タイトル一致の代表例（表記揺れを吸収）
+  assert.equal(
+    Lib.guideUrlForGame({ name: "Persona 5: The Phantom X", source: "steam" }),
+    gamewith,
+  );
+  assert.equal(
+    Lib.guideUrlForGame({ name: "ペルソナ5: The Phantom X", source: "steam" }),
+    gamewith,
+  );
+  assert.equal(
+    Lib.guideUrlForGame({ name: "ペルソナ５： The Phantom X", source: "steam" }),
+    gamewith,
+  );
+  assert.equal(Lib.guideUrlForGame({ name: "P5X", source: "steam" }), gamewith);
+  // 無関係タイトルは従来通り Game8 検索（"P5X" の部分一致で誤爆しない）
+  assert.equal(
+    Lib.guideUrlForGame({ name: "P5X Fan Game", source: "steam" }),
+    "https://www.google.com/search?q=" + encodeURIComponent("P5X Fan Game 攻略 game8"),
+  );
+  assert.equal(
+    Lib.guideUrlForGame({ name: "Persona 5 Royal", source: "steam", appid: 1687950 }),
+    "https://www.google.com/search?q=" + encodeURIComponent("Persona 5 Royal 攻略 game8"),
+  );
+});

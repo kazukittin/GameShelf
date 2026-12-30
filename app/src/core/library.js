@@ -97,16 +97,47 @@
     return dailyDoneDate === localDateKey(now || new Date());
   }
 
+  var P5X_GUIDE_URL = "https://gamewith.jp/p5x/";
+  var P5X_STEAM_APPID = 3061570;
+  // 正規化済みタイトル（NFKC・小文字化・記号/空白除去後に完全一致で判定する。
+  // "P5X" のような短い名前は部分一致では誤爆するため完全一致のみ）
+  var P5X_NORMALIZED_TITLES = new Set([
+    "p5x",
+    "persona5thephantomx",
+    "persona5x",
+    "ペルソナ5thephantomx",
+    "ペルソナ5x",
+  ]);
+
+  function normalizeGuideTitle(name) {
+    return String(name || "")
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, "");
+  }
+
+  /** P5X（ペルソナ5: The Phantom X）かどうか。appid を最優先し、タイトルは完全一致のみ */
+  function isP5X(game) {
+    if (!game) return false;
+    if (game.appid != null && Number(game.appid) === P5X_STEAM_APPID) return true;
+    // Steam の id 表記（"steam:3061570"）しか無い場合の保険
+    if (typeof game.id === "string" && game.id === "steam:" + P5X_STEAM_APPID) return true;
+    var normalized = normalizeGuideTitle(game.name);
+    return normalized !== "" && P5X_NORMALIZED_TITLES.has(normalized);
+  }
+
   /**
    * 攻略サイトURLを決める。カタログの wikiUrl があればそれ、
    * カタログ品で wikiUrl が無いもの（XXMI Launcher 等）は null（ボタン非表示）、
    * それ以外（Steam・ローカル）は「<タイトル> 攻略 game8」の Google 検索URL。
+   * 例外: P5X はカタログ外（Steam版）でも GameWith の専用攻略ページへ直接飛ぶ。
    */
   function guideUrlForGame(game) {
     if (!game) return null;
     if (typeof game.wikiUrl === "string" && game.wikiUrl.startsWith("https://")) {
       return game.wikiUrl;
     }
+    if (isP5X(game)) return P5X_GUIDE_URL;
     if (game.launcherId) return null;
     var name = String(game.name || "").trim();
     if (!name) return null;
